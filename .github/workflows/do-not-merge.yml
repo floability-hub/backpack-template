@@ -1,0 +1,42 @@
+# Template repo only. Keeps submission PRs unmergeable with a yellow status.
+# Uses pull_request_target so it can write statuses on PRs from forks.
+# SAFETY: never check out or run PR code here. Only read hub.yml via the API.
+name: do-not-merge
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  statuses: write
+  contents: read
+
+jobs:
+  gate:
+    if: github.repository == 'floability-hub/backpack-template'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set do-not-merge status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          pip install -q pyyaml
+          NAME=$(gh api "repos/$HEAD_REPO/contents/hub.yml?ref=$SHA" --jq .content 2>/dev/null \
+                 | base64 -d 2>/dev/null \
+                 | python3 -c 'import sys,yaml; print((yaml.safe_load(sys.stdin) or {}).get("name",""))' 2>/dev/null || true)
+          echo "hub.yml name: '$NAME'"
+
+          if [ "$NAME" = "hello-world" ]; then
+            STATE=success
+            DESC="Template change. Merge allowed."
+          else
+            STATE=pending
+            DESC="Submissions are accepted by label, not merged"
+          fi
+
+          gh api -X POST "repos/$BASE_REPO/statuses/$SHA" \
+            -f state="$STATE" -f context=do-not-merge -f description="$DESC" >/dev/null
+          echo "do-not-merge: $STATE ($DESC)"

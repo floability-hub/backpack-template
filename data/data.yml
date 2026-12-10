@@ -1,0 +1,25 @@
+schema_version: 1.0
+default_profile: hello_data
+
+profiles:
+  hello_data:
+    policy:
+      run_operation: fetch
+      verification_type: strict
+      retry_attempts: 3
+      timeout: 60
+      size_tolerance_bytes: 0
+
+    data:
+      # Text files shipped inside this backpack
+      - name: backpack
+        source_type: backpack
+        source: data/files/backpack.txt
+        target_location: data/input/backpack.txt
+        checksum: sha256:e09bae7fa1f52181b9bb41107c88ec0db0a56584e985bbbb9f554c30a9a44b77
+
+      - name: taskvine
+        source_type: backpack
+        source: data/files/taskvine.txt
+        target_location: data/input/taskvine.txt
+        checksum: sha256:287a601a915c8b13d551cae8e17ef4c518bbf99ae8c2864152d4fae33d1276a5

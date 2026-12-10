@@ -1,0 +1,59 @@
+# Basic checks for a backpack. Runs on PRs, on main, and in forks.
+# Kept in every repo the bot creates.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.lint.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: lint
+        run: |
+          pip install -q pyyaml
+          NAME=$(python .github/scripts/validate_backpack.py .)
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Backpack name: $NAME"
+
+  name-free:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.lint.outputs.name }}
+          IS_TEMPLATE: ${{ github.event.repository.name == 'backpack-template' }}
+        run: |
+          if [ "$IS_TEMPLATE" != "true" ] || [ "$NAME" = "hello-world" ]; then
+            echo "Not a new submission. Nothing to check."
+            exit 0
+          fi
+          if gh api "repos/floability-hub/$NAME" >/dev/null 2>&1; then
+            echo "::error::floability-hub/$NAME already exists. Choose another name in hub.yml."
+            exit 1
+          fi
+          echo "floability-hub/$NAME is free"
+
+  env-solve:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          init-shell: bash
+      - name: Solve software/environment.yml (dry run)
+        shell: bash -el {0}
+        run: micromamba create -y -n backpack -f software/environment.yml --dry-run
+
+  # TODO: smoke run with floability execute and local workers

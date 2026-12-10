@@ -1,0 +1,3 @@
+TaskVine sends small tasks to workers.
+Workers run the tasks and return results.
+The manager collects every result.
