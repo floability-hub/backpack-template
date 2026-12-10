@@ -14,7 +14,7 @@ jobs:
     outputs:
       name: ${{ steps.lint.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v5
         with:
@@ -24,7 +24,9 @@ jobs:
         shell: bash
         run: |
           pip install -q pyyaml
-          python .github/scripts/validate_backpack.py . | tee lint.out
+          FLAG=""
+          if [ "${{ github.event.repository.name }}" = "backpack-template" ]; then FLAG="--submission"; fi
+          python .github/scripts/validate_backpack.py . $FLAG | tee lint.out
           NAME=$(tail -1 lint.out)
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "Backpack name: $NAME"
@@ -53,7 +55,7 @@ jobs:
     needs: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: mamba-org/setup-micromamba@v2
         with:

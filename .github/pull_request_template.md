@@ -7,6 +7,7 @@ What it does (1 to 2 sentences):
 - [ ] Replaced the hello-world files with my backpack
 - [ ] Set `name`, `description`, `license` and `entrypoint` in `hub.yml`
 - [ ] Ran it at least once (where: ______ )
+- [ ] Replaced README.md with my backpack's README
 
 If accepted, a bot creates the new repo from this PR and invites you as its owner.
 This PR is then closed, not merged.
