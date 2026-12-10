@@ -1,6 +1,6 @@
 # Edit this for your backpack.
 # "name" becomes the new repository: floability-hub/<name>
-name: hello-world
+name: test-accept-01
 description: Hello-world TaskVine backpack. Start here to propose a new backpack.
 license: MIT
 entrypoint: hello-world.py
