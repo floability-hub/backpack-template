@@ -11,7 +11,7 @@ floability execute --backpack . --entrypoint hello-world.py
 ## Layout
 
 ```text
-hub.yml                    name, description, license, entrypoint
+hub.yml                    submission info: name, description, license, entrypoint (not copied to the new repo)
 workflow/hello-world.py    the TaskVine program
 software/environment.yml   conda environment
 data/data.yml              data to stage

@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           pip install -q pyyaml
-          python base/.github/scripts/validate_backpack.py pr | tee lint.out
+          python base/.github/scripts/validate_backpack.py pr --submission | tee lint.out
           NAME=$(tail -1 lint.out)
           DESC=$(python -c 'import yaml;print(yaml.safe_load(open("pr/hub.yml"))["description"])')
           if [ "$NAME" = "hello-world" ]; then
@@ -102,6 +102,7 @@ jobs:
           mkdir out
           rsync -a pr/ out/ \
             --exclude .git \
+            --exclude hub.yml \
             --exclude .github/CODEOWNERS \
             --exclude .github/pull_request_template.md \
             --exclude .github/workflows/do-not-merge.yml \
