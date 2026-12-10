@@ -21,12 +21,16 @@ compute/compute.yml        TaskVine workers
 
 ## Propose a new backpack
 
-1. Fork this repo.
-2. Replace the hello-world files with your backpack. Keep the layout.
-3. In `hub.yml`, set `name` (becomes `floability-hub/<name>`), `description`, `license` and `entrypoint`.
-4. Open a pull request to this repo. Checks run automatically.
-5. A hub coordinator reviews it. If accepted, a bot creates `floability-hub/<name>`
+GitHub allows only one fork of a repo per account. So use a new branch for every backpack, and keep your fork's `main` clean.
+
+1. Fork this repo (once).
+2. Before each new backpack, click **Sync fork** so `main` matches this template.
+3. Create a new branch named after your backpack, for example `my-backpack`.
+4. On that branch, replace the hello-world files and `README.md` with your backpack. Keep the layout.
+5. In `hub.yml`, set `name` (becomes `floability-hub/<name>`), `description`, `license` and `entrypoint`.
+6. Open a pull request from that branch to this repo. Checks run automatically.
+7. A hub coordinator reviews it. If accepted, a bot creates `floability-hub/<name>`
    from your PR and invites you as its owner (admin).
-6. Your PR is closed, not merged. This repo stays a clean template.
+8. Your PR is closed, not merged. This repo stays a clean template.
 
 The `do-not-merge` check stays yellow on every submission. That is expected.
