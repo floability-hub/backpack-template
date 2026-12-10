@@ -1,0 +1,140 @@
+# Template repo only. When a coordinator adds the "accepted" label to a PR,
+# create floability-hub/<name> from the PR and make the PR author its admin.
+# SAFETY: PR code is copied, never run. Only the base repo's validator runs.
+name: accept
+
+on:
+  pull_request_target:
+    types: [labeled]
+
+concurrency:
+  group: accept-${{ github.event.pull_request.number }}
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: read
+
+env:
+  ORG: floability-hub
+  REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+  SHA: ${{ github.event.pull_request.head.sha }}
+  AUTHOR: ${{ github.event.pull_request.user.login }}
+  AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+  ACTOR: ${{ github.actor }}
+
+jobs:
+  accept:
+    if: >-
+      github.repository == 'floability-hub/backpack-template' &&
+      github.event.label.name == 'accepted'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check who added the label and that checks passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PERM=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)
+          case "$PERM" in admin|maintain) ;; *)
+            echo "::error::$ACTOR ($PERM) is not a coordinator"; exit 1 ;;
+          esac
+
+          for check in lint name-free env-solve; do
+            RESULT=$(gh api "repos/$REPO/commits/$SHA/check-runs" \
+              --jq "[.check_runs[] | select(.name==\"$check\")][0].conclusion")
+            if [ "$RESULT" != "success" ]; then
+              echo "::error::Check '$check' is '$RESULT', not success"; exit 1
+            fi
+          done
+
+      - name: Get trusted validator from main
+        uses: actions/checkout@v4
+        with:
+          path: base
+          persist-credentials: false
+
+      - name: Get PR files (copied, not run)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          path: pr
+          persist-credentials: false
+
+      - name: Validate and read hub.yml
+        id: hub
+        run: |
+          pip install -q pyyaml
+          NAME=$(python base/.github/scripts/validate_backpack.py pr | tail -1)
+          DESC=$(python -c 'import yaml;print(yaml.safe_load(open("pr/hub.yml"))["description"])')
+          if [ "$NAME" = "hello-world" ]; then
+            echo "::error::hub.yml name is still hello-world"; exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "desc=$DESC" >> "$GITHUB_OUTPUT"
+
+      - name: Get bot token
+        id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.HUB_BOT_APP_ID }}
+          private-key: ${{ secrets.HUB_BOT_PRIVATE_KEY }}
+          owner: floability-hub
+
+      - name: Create repo, push files, set access
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          NAME: ${{ steps.hub.outputs.name }}
+          DESC: ${{ steps.hub.outputs.desc }}
+        run: |
+          if gh api "repos/$ORG/$NAME" >/dev/null 2>&1; then
+            echo "::error::$ORG/$NAME already exists"; exit 1
+          fi
+
+          # Files that belong to the template only
+          mkdir out
+          rsync -a pr/ out/ \
+            --exclude .git \
+            --exclude .github/CODEOWNERS \
+            --exclude .github/pull_request_template.md \
+            --exclude .github/workflows/do-not-merge.yml \
+            --exclude .github/workflows/accept.yml
+
+          gh api -X POST "orgs/$ORG/repos" -f name="$NAME" -f description="$DESC" \
+            -F has_wiki=false -F has_projects=false >/dev/null
+
+          cd out
+          git init -q -b main
+          git add -A
+          git -c user.name="floability-hub-bot[bot]" \
+              -c user.email="floability-hub-bot[bot]@users.noreply.github.com" \
+              commit -q --author="$AUTHOR <$AUTHOR_ID+$AUTHOR@users.noreply.github.com>" \
+              -m "Initial import of $NAME" \
+              -m "Accepted from $REPO#$PR by $AUTHOR."
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/$ORG/$NAME.git" main
+          cd ..
+
+          gh api -X PUT "repos/$ORG/$NAME/topics" -f 'names[]=floability-backpack' >/dev/null
+          gh api -X PUT "orgs/$ORG/teams/hub-coordinators/repos/$ORG/$NAME" -f permission=admin >/dev/null
+          gh api -X PUT "repos/$ORG/$NAME/collaborators/$AUTHOR" -f permission=admin >/dev/null
+          echo "Created https://github.com/$ORG/$NAME"
+
+      - name: Comment and close PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.hub.outputs.name }}
+        run: |
+          gh pr comment "$PR" -R "$REPO" --body "Accepted. Your backpack now lives at https://github.com/$ORG/$NAME.
+
+          You are its owner (admin). Please accept the invite sent to your GitHub account.
+          This PR is closed, not merged, so the template stays clean."
+          gh pr close "$PR" -R "$REPO"
+
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment "$PR" -R "$REPO" --body "Bot could not create the repo. See ${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}"
+          gh pr edit "$PR" -R "$REPO" --remove-label accepted --add-label bot-failed
