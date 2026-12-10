@@ -9,14 +9,14 @@ import sys
 from pathlib import Path
 
 import yaml
-
 REQUIRED = [
     "hub.yml",
     "workflow",
     "software/environment.yml",
-    "data/data.yml",
-    "compute/compute.yml",
 ]
+
+OPTIONAL_YAML = ["data/data.yml", "compute/compute.yml"]
+
 HUB_KEYS = ["name", "description", "license", "entrypoint"]
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
 
@@ -30,7 +30,8 @@ def main():
             errors.append(f"missing {rel}")
 
     yamls = {}
-    for rel in ["hub.yml", "software/environment.yml", "data/data.yml", "compute/compute.yml"]:
+    
+    for rel in ["hub.yml", "software/environment.yml"] + OPTIONAL_YAML:
         f = root / rel
         if f.exists():
             try:
@@ -39,6 +40,7 @@ def main():
                 errors.append(f"{rel} is not valid YAML: {e}")
 
     hub = yamls.get("hub.yml", {})
+    
     if not isinstance(hub, dict):
         errors.append("hub.yml must be a mapping")
         hub = {}
