@@ -50,23 +50,29 @@ jobs:
           done
 
       - name: Get trusted validator from main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: base
           persist-credentials: false
 
-      - name: Get PR files (copied, not run)
-        uses: actions/checkout@v4
-        with:
-          ref: refs/pull/${{ github.event.pull_request.number }}/head
-          path: pr
-          persist-credentials: false
+      - name: Download PR files as an archive (copied, never run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          mkdir pr
+          gh api "repos/$HEAD_REPO/tarball/$SHA" > pr.tar.gz
+          tar -xzf pr.tar.gz -C pr --strip-components=1
+          rm pr.tar.gz
+          ls -la pr
 
       - name: Validate and read hub.yml
         id: hub
+        shell: bash
         run: |
           pip install -q pyyaml
-          NAME=$(python base/.github/scripts/validate_backpack.py pr | tail -1)
+          python base/.github/scripts/validate_backpack.py pr | tee lint.out
+          NAME=$(tail -1 lint.out)
           DESC=$(python -c 'import yaml;print(yaml.safe_load(open("pr/hub.yml"))["description"])')
           if [ "$NAME" = "hello-world" ]; then
             echo "::error::hub.yml name is still hello-world"; exit 1
