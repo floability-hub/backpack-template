@@ -1,11 +1,11 @@
 ## New backpack
 
-Proposed repo: `floability-hub/<name>` (same as `name` in `hub.yml`)
+Proposed repo: `floability-hub/<name>` (same as `name` in `backpack.yml`)
 
 What it does (1 to 2 sentences):
 
 - [ ] Replaced the hello-world files with my backpack
-- [ ] Set `name`, `description`, `license` and `entrypoint` in `hub.yml`
+- [ ] Set `name`, `description`, `license` and `entrypoint` in `backpack.yml`
 - [ ] Ran it at least once (where: ______ )
 - [ ] Replaced README.md with my backpack's README
 

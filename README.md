@@ -11,7 +11,7 @@ floability execute --backpack . --entrypoint hello-world.py
 ## Layout
 
 ```text
-hub.yml                    submission info: name, description, license, entrypoint (not copied to the new repo)
+backpack.yml                submission info: name, description, license, entrypoint (not copied to the new repo)
 workflow/hello-world.py    the TaskVine program
 software/environment.yml   conda environment
 data/data.yml              data to stage
@@ -27,7 +27,7 @@ GitHub allows only one fork of a repo per account. So use a new branch for every
 2. Before each new backpack, click **Sync fork** so `main` matches this template.
 3. Create a new branch named after your backpack, for example `my-backpack`.
 4. On that branch, replace the hello-world files and `README.md` with your backpack. Keep the layout.
-5. In `hub.yml`, set `name` (becomes `floability-hub/<name>`), `description`, `license` and `entrypoint`.
+5. In `backpack.yml`, set `name` (becomes `floability-hub/<name>`), `description`, `license` and `entrypoint`.
 6. Open a pull request from that branch to this repo. Checks run automatically.
 7. A hub coordinator reviews it. If accepted, a bot creates `floability-hub/<name>`
    from your PR and invites you as its owner (admin).
