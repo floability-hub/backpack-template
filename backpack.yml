@@ -3,5 +3,7 @@
 name: hello-world
 description: Hello-world TaskVine backpack. Start here to propose a new backpack.
 license: MIT
-entrypoint: hello-world.py
+entrypoint: workflow.py
+# Optional list of GitHub usernames for additional maintainers.
+maintainers: []
 tags: [example, taskvine]

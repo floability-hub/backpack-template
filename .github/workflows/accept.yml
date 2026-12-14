@@ -1,5 +1,5 @@
 # Template repo only. When a coordinator adds the "accepted" label to a PR,
-# create floability-hub/<name> from the PR and make the PR author its admin.
+# create floability-hub/<name> from the PR and grant access to the author and maintainers.
 # SAFETY: PR code is copied, never run. Only the base repo's validator runs.
 name: accept
 
@@ -71,14 +71,13 @@ jobs:
         shell: bash
         run: |
           pip install -q pyyaml
-          python base/.github/scripts/validate_backpack.py pr --submission | tee lint.out
-          NAME=$(tail -1 lint.out)
-          DESC=$(python -c 'import yaml;print(yaml.safe_load(open("pr/backpack.yml"))["description"])')
+          MANIFEST=$(python base/.github/scripts/validate_backpack.py pr --submission --json)
+          NAME=$(jq -r '.name' <<< "$MANIFEST")
           if [ "$NAME" = "hello-world" ]; then
             echo "::error::backpack.yml name is still hello-world"; exit 1
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "desc=$DESC" >> "$GITHUB_OUTPUT"
+          printf 'manifest=%s\n' "$MANIFEST" >> "$GITHUB_OUTPUT"
 
       - name: Get bot token
         id: app
@@ -89,14 +88,26 @@ jobs:
           owner: floability-hub
 
       - name: Create repo, push files, set access
+        shell: bash
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           NAME: ${{ steps.backpack.outputs.name }}
-          DESC: ${{ steps.backpack.outputs.desc }}
+          MANIFEST: ${{ steps.backpack.outputs.manifest }}
         run: |
           if gh api "repos/$ORG/$NAME" >/dev/null 2>&1; then
             echo "::error::$ORG/$NAME already exists"; exit 1
           fi
+
+          DESC=$(jq -r '.description' <<< "$MANIFEST")
+          MAINTAINER_LOGINS=$(jq -r --arg author "$AUTHOR" \
+            '.maintainers | map(select(. != ($author | ascii_downcase))) | join(" ")' <<< "$MANIFEST")
+          read -r -a MAINTAINERS <<< "$MAINTAINER_LOGINS"
+          for maintainer in "${MAINTAINERS[@]}"; do
+            if ! ACCOUNT_TYPE=$(gh api "users/$maintainer" --jq .type) || [ "$ACCOUNT_TYPE" != "User" ]; then
+              echo "::error::backpack.yml: '$maintainer' must be an existing GitHub user"
+              exit 1
+            fi
+          done
 
           # Files that belong to the template only
           mkdir out
@@ -125,6 +136,9 @@ jobs:
           gh api -X PUT "repos/$ORG/$NAME/topics" -f 'names[]=floability-backpack' >/dev/null
           gh api -X PUT "orgs/$ORG/teams/hub-coordinators/repos/$ORG/$NAME" -f permission=admin >/dev/null
           gh api -X PUT "repos/$ORG/$NAME/collaborators/$AUTHOR" -f permission=admin >/dev/null
+          for maintainer in "${MAINTAINERS[@]}"; do
+            gh api -X PUT "repos/$ORG/$NAME/collaborators/$maintainer" -f permission=maintain >/dev/null
+          done
           echo "Created https://github.com/$ORG/$NAME"
 
       - name: Comment and close PR

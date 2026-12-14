@@ -40,7 +40,7 @@ def main():
         task.set_cores(1)
         manager.submit(task)
 
-    for task in manager.as_completed():
+    for task in manager.as_completed(pbar=True):
         if not task.successful() or isinstance(task.output, Exception):
             raise RuntimeError(f"Task {task.id} failed: {task.result}")
         print(task.output)
