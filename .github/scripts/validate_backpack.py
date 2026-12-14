@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Lint a backpack directory: layout, YAML syntax and, for submissions, backpack.yml.
 
-Usage: validate_backpack.py [backpack_dir] [--submission]
+Usage: validate_backpack.py [backpack_dir] [--submission [--json]]
   --submission  also require backpack.yml and its fields (template repo PRs only)
-Exits 1 on errors. On success prints the backpack.yml name (empty without --submission).
+  --json        print validated submission metadata instead of just its name
+Exits 1 on errors. Without --submission, prints an empty line on success.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -20,6 +22,7 @@ OPTIONAL_YAML = ["data/data.yml", "compute/compute.yml"]
 BACKPACK_MANIFEST = "backpack.yml"
 BACKPACK_KEYS = ["name", "description", "license", "entrypoint"]
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
+GITHUB_USERNAME_RE = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
 
 
 def main():
@@ -64,12 +67,31 @@ def main():
         if entry and not (root / "workflow" / str(entry)).exists():
             errors.append(f"{BACKPACK_MANIFEST}: entrypoint '{entry}' not found in workflow/")
 
+        maintainers = manifest.get("maintainers", [])
+        if not isinstance(maintainers, list):
+            errors.append(f"{BACKPACK_MANIFEST}: maintainers must be a list of GitHub usernames")
+        else:
+            for index, username in enumerate(maintainers, start=1):
+                if (
+                    not isinstance(username, str)
+                    or len(username) > 39
+                    or not GITHUB_USERNAME_RE.fullmatch(username)
+                ):
+                    errors.append(f"{BACKPACK_MANIFEST}: maintainer #{index} must be a GitHub username")
+
     if errors:
         for e in errors:
-            print(f"::error::{e}")
+            print(f"::error::{e}", file=sys.stderr)
         sys.exit(1)
 
-    print(name)
+    if submission and "--json" in sys.argv:
+        print(json.dumps({
+            "name": name,
+            "description": str(manifest["description"]),
+            "maintainers": list(dict.fromkeys(username.lower() for username in maintainers)),
+        }))
+    else:
+        print(name)
 
 
 if __name__ == "__main__":
