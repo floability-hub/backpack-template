@@ -66,16 +66,16 @@ jobs:
           rm pr.tar.gz
           ls -la pr
 
-      - name: Validate and read hub.yml
-        id: hub
+      - name: Validate and read backpack.yml
+        id: backpack
         shell: bash
         run: |
           pip install -q pyyaml
           python base/.github/scripts/validate_backpack.py pr --submission | tee lint.out
           NAME=$(tail -1 lint.out)
-          DESC=$(python -c 'import yaml;print(yaml.safe_load(open("pr/hub.yml"))["description"])')
+          DESC=$(python -c 'import yaml;print(yaml.safe_load(open("pr/backpack.yml"))["description"])')
           if [ "$NAME" = "hello-world" ]; then
-            echo "::error::hub.yml name is still hello-world"; exit 1
+            echo "::error::backpack.yml name is still hello-world"; exit 1
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "desc=$DESC" >> "$GITHUB_OUTPUT"
@@ -91,8 +91,8 @@ jobs:
       - name: Create repo, push files, set access
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          NAME: ${{ steps.hub.outputs.name }}
-          DESC: ${{ steps.hub.outputs.desc }}
+          NAME: ${{ steps.backpack.outputs.name }}
+          DESC: ${{ steps.backpack.outputs.desc }}
         run: |
           if gh api "repos/$ORG/$NAME" >/dev/null 2>&1; then
             echo "::error::$ORG/$NAME already exists"; exit 1
@@ -102,7 +102,7 @@ jobs:
           mkdir out
           rsync -a pr/ out/ \
             --exclude .git \
-            --exclude hub.yml \
+            --exclude backpack.yml \
             --exclude .github/CODEOWNERS \
             --exclude .github/pull_request_template.md \
             --exclude .github/workflows/do-not-merge.yml \
@@ -130,7 +130,7 @@ jobs:
       - name: Comment and close PR
         env:
           GH_TOKEN: ${{ github.token }}
-          NAME: ${{ steps.hub.outputs.name }}
+          NAME: ${{ steps.backpack.outputs.name }}
         run: |
           gh pr comment "$PR" -R "$REPO" --body "Accepted. Your backpack now lives at https://github.com/$ORG/$NAME.
 

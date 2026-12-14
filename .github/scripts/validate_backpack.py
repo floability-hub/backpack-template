@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Lint a backpack directory: layout, YAML syntax and, for submissions, hub.yml.
+"""Lint a backpack directory: layout, YAML syntax and, for submissions, backpack.yml.
 
 Usage: validate_backpack.py [backpack_dir] [--submission]
-  --submission  also require hub.yml and its fields (template repo PRs only)
-Exits 1 on errors. On success prints the hub.yml name (empty without --submission).
+  --submission  also require backpack.yml and its fields (template repo PRs only)
+Exits 1 on errors. On success prints the backpack.yml name (empty without --submission).
 """
 import re
 import sys
@@ -17,7 +17,8 @@ REQUIRED = [
 ]
 OPTIONAL_YAML = ["data/data.yml", "compute/compute.yml"]
 
-HUB_KEYS = ["name", "description", "license", "entrypoint"]
+BACKPACK_MANIFEST = "backpack.yml"
+BACKPACK_KEYS = ["name", "description", "license", "entrypoint"]
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
 
 
@@ -27,13 +28,13 @@ def main():
     root = Path(args[0] if args else ".")
     errors = []
 
-    required = REQUIRED + (["hub.yml"] if submission else [])
+    required = REQUIRED + ([BACKPACK_MANIFEST] if submission else [])
     for rel in required:
         if not (root / rel).exists():
             errors.append(f"missing {rel}")
 
     yamls = {}
-    for rel in ["hub.yml", "software/environment.yml"] + OPTIONAL_YAML:
+    for rel in [BACKPACK_MANIFEST, "software/environment.yml"] + OPTIONAL_YAML:
         f = root / rel
         if f.exists():
             try:
@@ -47,21 +48,21 @@ def main():
 
     name = ""
     if submission:
-        hub = yamls.get("hub.yml", {})
-        if not isinstance(hub, dict):
-            errors.append("hub.yml must be a mapping")
-            hub = {}
-        for key in HUB_KEYS:
-            if not hub.get(key):
-                errors.append(f"hub.yml: missing '{key}'")
+        manifest = yamls.get(BACKPACK_MANIFEST, {})
+        if not isinstance(manifest, dict):
+            errors.append(f"{BACKPACK_MANIFEST} must be a mapping")
+            manifest = {}
+        for key in BACKPACK_KEYS:
+            if not manifest.get(key):
+                errors.append(f"{BACKPACK_MANIFEST}: missing '{key}'")
 
-        name = str(hub.get("name", ""))
+        name = str(manifest.get("name", ""))
         if name and not NAME_RE.match(name):
-            errors.append(f"hub.yml: name '{name}' must use lowercase letters, digits and dashes")
+            errors.append(f"{BACKPACK_MANIFEST}: name '{name}' must use lowercase letters, digits and dashes")
 
-        entry = hub.get("entrypoint")
+        entry = manifest.get("entrypoint")
         if entry and not (root / "workflow" / str(entry)).exists():
-            errors.append(f"hub.yml: entrypoint '{entry}' not found in workflow/")
+            errors.append(f"{BACKPACK_MANIFEST}: entrypoint '{entry}' not found in workflow/")
 
     if errors:
         for e in errors:

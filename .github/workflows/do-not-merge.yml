@@ -1,6 +1,6 @@
 # Template repo only. Keeps submission PRs unmergeable with a yellow status.
 # Uses pull_request_target so it can write statuses on PRs from forks.
-# SAFETY: never check out or run PR code here. Only read hub.yml via the API.
+# SAFETY: never check out or run PR code here. Only read backpack.yml via the API.
 name: do-not-merge
 
 on:
@@ -24,10 +24,10 @@ jobs:
           BASE_REPO: ${{ github.repository }}
         run: |
           pip install -q pyyaml
-          NAME=$(gh api "repos/$HEAD_REPO/contents/hub.yml?ref=$SHA" --jq .content 2>/dev/null \
+          NAME=$(gh api "repos/$HEAD_REPO/contents/backpack.yml?ref=$SHA" --jq .content 2>/dev/null \
                  | base64 -d 2>/dev/null \
                  | python3 -c 'import sys,yaml; print((yaml.safe_load(sys.stdin) or {}).get("name",""))' 2>/dev/null || true)
-          echo "hub.yml name: '$NAME'"
+          echo "backpack.yml name: '$NAME'"
 
           if [ "$NAME" = "hello-world" ]; then
             STATE=success
